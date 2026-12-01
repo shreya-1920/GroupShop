@@ -1,12 +1,9 @@
-
 import axios from "axios";
 
-// Create a connection to our backend
 const api = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: "https://groupshop.onrender.com/api",
 });
 
-// Automatically attach the login token to requests
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
