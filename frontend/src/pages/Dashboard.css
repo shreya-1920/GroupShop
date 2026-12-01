@@ -386,12 +386,7 @@
   margin-bottom: 40px;
 }
 
-.stat-card {
-  padding: 20px;
-  border-radius: 15px;
-  border: 1px solid transparent;
-  transition: all 0.25s ease;
-}
+
 
 .stat-card:hover {
   transform: translateY(-5px);
@@ -418,12 +413,7 @@
   border-color: #ffedc9;
 }
 
-.stat-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #9b91ac;
-}
+
 
 .stat-icon {
   width: 42px;
@@ -435,22 +425,53 @@
   color: #805ce0;
 }
 
+
+
+
+.stat-card {
+  padding: 22px 24px;
+  min-height: 220px;
+  border-radius: 15px;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transition: all 0.25s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px #33213d0b;
+}
+
+.stat-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #9b91ac;
+}
+
 .stat-card p {
   color: #817990;
   font-size: 12px;
-  margin: 17px 0 5px;
+  margin: 18px 0 5px;
 }
 
 .stat-card h2 {
-  font-size: 25px;
+  font-size: 29px;
+  line-height: 1.3;
   margin: 0 0 7px;
   letter-spacing: -0.7px;
+  color: var(--text);
 }
 
 .stat-card > span {
   color: #9c94a9;
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.5;
 }
+
 
 /* =================================
    SHOPPING GROUPS
@@ -936,4 +957,113 @@
   .activity-section {
     padding: 16px;
   }
+}
+.auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-btn,
+.signup-btn {
+  text-decoration: none;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.login-btn {
+  color: #8055e8;
+  background: white;
+  border: 1px solid #e5dafa;
+}
+
+.signup-btn {
+  color: white;
+  background: #8055e8;
+}
+
+.login-btn:hover,
+.signup-btn:hover {
+  opacity: 0.85;
+}
+
+/* =================================
+   FIXED SIDEBAR
+================================= */
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 250px;
+  min-width: 250px;
+  overflow-y: auto;
+  z-index: 1000;
+  flex-shrink: 0;
+}
+
+.main-content {
+  margin-left: 250px;
+  width: calc(100% - 250px);
+  min-height: 100vh;
+}
+
+/* Tablet */
+@media (max-width: 850px) {
+  .sidebar {
+    width: 210px;
+    min-width: 210px;
+  }
+
+  .main-content {
+    margin-left: 210px;
+    width: calc(100% - 210px);
+  }
+}
+
+/* Mobile */
+@media (max-width: 650px) {
+  .sidebar {
+    display: none;
+  }
+
+  .main-content {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* =================================
+   BEAUTIFUL LOGOUT BUTTON
+================================= */
+
+.profile-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border: 1px solid #e5dafa;
+  border-radius: 9px;
+  background: #f3edff;
+  color: #7953d0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.profile-card button:hover {
+  background: linear-gradient(135deg, #9674ee, #7650d5);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 5px 13px #8561e833;
+  transform: translateY(-2px);
+}
+
+.profile-card button:active {
+  transform: scale(0.97);
 }

@@ -1,0 +1,95 @@
+
+.settings-page {
+  min-height: 100vh;
+  background: #f8f7fc;
+  padding: 45px 25px;
+}
+
+.settings-container {
+  max-width: 850px;
+  margin: auto;
+}
+
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #7952d8;
+  text-decoration: none;
+  margin-bottom: 25px;
+  font-weight: 600;
+}
+
+.settings-heading {
+  margin-bottom: 30px;
+}
+
+.settings-heading h1 {
+  color: #24213c;
+  font-size: 30px;
+  margin-bottom: 8px;
+}
+
+.settings-heading p {
+  color: #858096;
+}
+
+.settings-card {
+  background: white;
+  border: 1px solid #eee9f8;
+  border-radius: 18px;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+
+.settings-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #7952d8;
+  font-size: 19px;
+  margin-bottom: 22px;
+}
+
+.settings-card > label:not(.settings-toggle) {
+  display: block;
+  color: #514c64;
+  font-weight: 600;
+  margin: 15px 0 8px;
+}
+
+.settings-card input:not([type="checkbox"]),
+.settings-card select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #e8e3f0;
+  border-radius: 10px;
+  outline: none;
+  color: #29243d;
+  background: white;
+}
+
+.settings-card input:focus,
+.settings-card select:focus {
+  border-color: #9671ed;
+}
+
+.settings-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #514c64;
+}
+
+.settings-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 25px;
+  background: linear-gradient(135deg, #9b75ed, #7850d7);
+  color: white;
+  border: none;
+  border-radius: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}

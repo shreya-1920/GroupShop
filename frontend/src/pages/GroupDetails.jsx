@@ -1,559 +1,633 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-
 import {
   ArrowLeft,
-  Users,
-  ShoppingBag,
   Plus,
-  Copy,
   Trash2,
-  CheckCircle2,
-  Clock,
+  ShoppingBag,
+  Users,
   Wallet,
+  Copy,
+  Check,
   X,
-  ShoppingCart
 } from "lucide-react";
-
+import api from "../services/api";
+import socket from "../services/socket";
 import "./GroupDetails.css";
 
-const initialProducts = [
-  {
-    id: 1,
-    name: "Wireless Headphones",
-    category: "Electronics",
-    price: 1499,
-    quantity: 1,
-    addedBy: "Shreya",
-    purchased: false
-  },
-  {
-    id: 2,
-    name: "LED Table Lamp",
-    category: "Home",
-    price: 799,
-    quantity: 2,
-    addedBy: "Suhani",
-    purchased: false
-  },
-  {
-    id: 3,
-    name: "Storage Organizer",
-    category: "Home",
-    price: 499,
-    quantity: 1,
-    addedBy: "Shruti",
-    purchased: true
-  }
-];
-
-const members = [
-  { name: "Shreya Jain", initials: "SJ", role: "Admin" },
-  { name: "Suhani Sharma", initials: "SS", role: "Member" },
-  { name: "Shruti Kumari", initials: "SK", role: "Member" },
-  { name: "Rahul Kumar", initials: "RK", role: "Member" }
-];
-
-const groupInformation = {
-  1: {
-    name: "Home Essentials",
-    description: "Everything we need for our dream home.",
-    emoji: "🏠",
-    budget: 5000,
-    code: "HOME2026"
-  },
-  2: {
-    name: "Birthday Party",
-    description: "Making memories together!",
-    emoji: "🎉",
-    budget: 3000,
-    code: "PARTY2026"
-  },
-  3: {
-    name: "College Trip",
-    description: "Everything for our next adventure.",
-    emoji: "🎒",
-    budget: 2000,
-    code: "TRIP2026"
-  }
-};
-
 function GroupDetails() {
-
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const group = groupInformation[id] || groupInformation[1];
+  const [group, setGroup] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [members, setMembers] = useState([]);
 
-  const [products, setProducts] = useState(initialProducts);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
   const [showModal, setShowModal] = useState(false);
-
   const [productName, setProductName] = useState("");
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [category, setCategory] = useState("Home");
-
   const [showCopied, setShowCopied] = useState(false);
+
+  // Fetch group and products when page opens
+  useEffect(() => {
+    fetchGroupDetails();
+  }, [id]);
+
+  // Connect to the group's Socket.IO room
+  useEffect(() => {
+    if (!id) return;
+
+    const joinGroupRoom = () => {
+      socket.emit("joinGroup", id);
+    };
+
+    const handleSocketError = (errorMessage) => {
+      console.error("Group Socket Error:", errorMessage);
+    };
+
+    const handleConnectionError = (error) => {
+      console.error("Socket Connection Error:", error.message);
+    };
+
+    socket.on("connect", joinGroupRoom);
+    socket.on("socketError", handleSocketError);
+    socket.on("connect_error", handleConnectionError);
+
+    if (socket.connected) {
+      joinGroupRoom();
+    } else {
+      socket.connect();
+    }
+
+    return () => {
+      socket.off("connect", joinGroupRoom);
+      socket.off("socketError", handleSocketError);
+      socket.off("connect_error", handleConnectionError);
+    };
+  }, [id]);
+
+  // Listen for real-time product updates
+  useEffect(() => {
+    const handleProductsUpdated = () => {
+      fetchGroupDetails();
+    };
+
+    socket.on("productsUpdated", handleProductsUpdated);
+
+    return () => {
+      socket.off("productsUpdated", handleProductsUpdated);
+    };
+  }, [id]);
+
+  // Fetch group details and products
+  async function fetchGroupDetails() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const groupResponse = await api.get(`/groups/${id}`);
+      const productResponse = await api.get(`/products/${id}`);
+
+      // The API returns { group }; keep a fallback for older response shapes.
+      const groupData = groupResponse.data.group || groupResponse.data;
+
+      setGroup(groupData);
+
+      setProducts(
+        productResponse.data.map((product) => ({
+          ...product,
+          id: product._id,
+          addedBy: product.addedBy?.name || "Group Member",
+          assignedTo: product.assignedTo || null,
+        }))
+      );
+
+      const createdById = String(
+        groupData.createdBy?._id || groupData.createdBy
+      );
+
+      setMembers(
+        (groupData.members || []).map((member) => ({
+          id: member._id,
+          name: member.name,
+          initials: member.name
+            .split(" ")
+            .map((word) => word[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2),
+          role: String(member._id) === createdById ? "Admin" : "Member",
+        }))
+      );
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to load group details. Please log in again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Add a product
+  async function addProduct(e) {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+
+    if (!productName.trim() || price === "" || Number(price) < 0) {
+      setError("Please enter a valid product name and price.");
+      return;
+    }
+
+    try {
+      await api.post(`/products/${id}`, {
+        name: productName.trim(),
+        category,
+        price: Number(price),
+        quantity: Number(quantity) || 1,
+      });
+
+      setProductName("");
+      setPrice("");
+      setQuantity(1);
+      setCategory("Home");
+      setShowModal(false);
+      setMessage("Product added successfully!");
+
+      await fetchGroupDetails();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to add product."
+      );
+    }
+  }
+
+  // Delete a product
+  async function deleteProduct(productId) {
+    setError("");
+    setMessage("");
+
+    try {
+      await api.delete(`/products/item/${productId}`);
+
+      setMessage("Product deleted successfully!");
+
+      await fetchGroupDetails();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to delete product."
+      );
+    }
+  }
+
+  // Mark product as purchased or unpurchased
+  async function togglePurchased(productId, currentStatus) {
+    setError("");
+    setMessage("");
+
+    try {
+      await api.put(`/products/item/${productId}`, {
+        purchased: !currentStatus,
+      });
+
+      await fetchGroupDetails();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to update product."
+      );
+    }
+  }
+
+  // Assign or reassign a product to a group member
+  async function assignProduct(productId, memberId) {
+    setError("");
+    setMessage("");
+
+    try {
+      await api.put(`/products/item/${productId}`, {
+        assignedTo: memberId || null,
+      });
+
+      setMessage("Shopping responsibility updated!");
+
+      await fetchGroupDetails();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to assign this product."
+      );
+    }
+  }
+
+  // Copy invitation code
+  async function copyCode() {
+    if (!group?.inviteCode) return;
+
+    try {
+      await navigator.clipboard.writeText(group.inviteCode);
+      setShowCopied(true);
+      setTimeout(() => setShowCopied(false), 2000);
+    } catch {
+      setError("Unable to copy the invitation code.");
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="details-page">
+        <p>Loading group details...</p>
+      </div>
+    );
+  }
+
+  if (error && !group) {
+    return (
+      <div className="details-page">
+        <p>{error}</p>
+        <button onClick={() => navigate("/groups")}>
+          Back to Groups
+        </button>
+      </div>
+    );
+  }
+
+  if (!group) {
+    return (
+      <div className="details-page">
+        <p>Group not found.</p>
+        <button onClick={() => navigate("/groups")}>
+          Back to Groups
+        </button>
+      </div>
+    );
+  }
 
   const totalProducts = products.length;
 
   const purchasedProducts = products.filter(
-    product => product.purchased
+    (product) => product.purchased
   ).length;
 
+  // Planned total includes all products; actual spending includes purchased products only.
   const totalAmount = products.reduce(
-    (sum, product) => sum + product.price * product.quantity,
+    (total, product) =>
+      total +
+      Number(product.price || 0) * Number(product.quantity || 1),
     0
   );
 
-  const progress = totalProducts
-    ? Math.round((purchasedProducts / totalProducts) * 100)
+  const spentAmount = products
+    .filter((product) => product.purchased)
+    .reduce(
+      (total, product) =>
+        total +
+        Number(product.price || 0) * Number(product.quantity || 1),
+      0
+    );
+
+  const budget = Number(group.budget || 0);
+  const remainingBudget = budget - spentAmount;
+  const budgetUsage = budget > 0
+    ? Math.min((spentAmount / budget) * 100, 100)
     : 0;
 
-  function addProduct(e) {
-    e.preventDefault();
-
-    const newProduct = {
-      id: Date.now(),
-      name: productName,
-      category,
-      price: Number(price),
-      quantity: Number(quantity),
-      addedBy: "Shreya",
-      purchased: false
-    };
-
-    setProducts(previous => [...previous, newProduct]);
-
-    setProductName("");
-    setPrice("");
-    setQuantity(1);
-    setCategory("Home");
-    setShowModal(false);
-  }
-
-  function deleteProduct(productId) {
-    setProducts(previous =>
-      previous.filter(product => product.id !== productId)
-    );
-  }
-
-  function togglePurchased(productId) {
-    setProducts(previous =>
-      previous.map(product =>
-        product.id === productId
-          ? { ...product, purchased: !product.purchased }
-          : product
-      )
-    );
-  }
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(group.code);
-      setShowCopied(true);
-      setTimeout(() => setShowCopied(false), 2000);
-    } catch {
-      setShowCopied(false);
-      alert("Please copy the invitation code manually: " + group.code);
-    }
-  }
+  const progress =
+    totalProducts > 0
+      ? Math.round((purchasedProducts / totalProducts) * 100)
+      : 0;
 
   return (
     <div className="details-page">
-
       {/* Header */}
-
-      <header className="details-header">
-
+      <div className="details-header">
         <button
-          className="back-button"
+          className="back-btn"
           onClick={() => navigate("/groups")}
         >
           <ArrowLeft size={18} />
           Back to Groups
         </button>
 
-        <div className="details-user">SJ</div>
+        <div className="details-heading">
+          <div className="group-heading-icon">🛍️</div>
 
-      </header>
-
-      {/* Group Banner */}
-
-      <section className="details-banner">
-
-        <div className="details-banner-content">
-
-          <div className="details-emoji">
-            {group.emoji}
+          <div>
+            <h1>{group.name}</h1>
+            <p>{group.description || "Let's shop together!"}</p>
           </div>
-
-          <span className="details-tag">
-            YOUR SHOPPING GROUP
-          </span>
-
-          <h1>{group.name}</h1>
-
-          <p>{group.description}</p>
-
-          <div className="details-member-count">
-            <Users size={16} />
-            {members.length} Members
-            <span>•</span>
-            <ShoppingBag size={16} />
-            {totalProducts} Products
-          </div>
-
         </div>
 
-        <div className="invite-box">
+        <div className="invite-code-box">
+          <div>
+            <span>Invitation Code</span>
+            <strong>{group.inviteCode}</strong>
+          </div>
 
-          <span>GROUP INVITATION CODE</span>
+          <button onClick={copyCode} title="Copy invitation code">
+            {showCopied ? <Check size={18} /> : <Copy size={18} />}
+          </button>
+        </div>
+      </div>
 
-          <div className="invite-code">
-            <strong>{group.code}</strong>
+      {/* Messages */}
+      {message && <p className="success-message">{message}</p>}
+      {error && <p className="auth-error">{error}</p>}
 
-            <button onClick={copyCode}>
-              {showCopied ? (
-                <CheckCircle2 size={17} />
-              ) : (
-                <Copy size={17} />
-              )}
+      {/* Statistics */}
+      <div className="details-stats">
+        <div className="details-stat-card">
+          <Users size={22} />
+          <div>
+            <h3>{members.length}</h3>
+            <p>Group Members</p>
+          </div>
+        </div>
+
+        <div className="details-stat-card">
+          <ShoppingBag size={22} />
+          <div>
+            <h3>{totalProducts}</h3>
+            <p>Total Products</p>
+          </div>
+        </div>
+
+        <div className="details-stat-card">
+          <Wallet size={22} />
+          <div>
+            <h3>₹{totalAmount.toLocaleString("en-IN")}</h3>
+            <p>Estimated Total</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="details-content">
+        <div className="products-section">
+          <div className="section-heading">
+            <div>
+              <h2>Shopping List</h2>
+              <p>Manage products for your group</p>
+            </div>
+
+            <button
+              className="add-product-btn"
+              onClick={() => setShowModal(true)}
+            >
+              <Plus size={18} />
+              Add Product
             </button>
           </div>
 
-          <small>
-            {showCopied
-              ? "Copied successfully!"
-              : "Share this code with your friends"}
-          </small>
+          {products.length === 0 ? (
+            <div className="empty-products">
+              <ShoppingBag size={40} />
+              <h3>No products yet</h3>
+              <p>Add the first product to your shopping list.</p>
+              <button onClick={() => setShowModal(true)}>
+                Add Product
+              </button>
+            </div>
+          ) : (
+            <div className="products-list">
+              {products.map((product) => (
+                <div className="product-card" key={product.id}>
+                  <div className="product-info">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(product.purchased)}
+                      onChange={() =>
+                        togglePurchased(
+                          product.id,
+                          Boolean(product.purchased)
+                        )
+                      }
+                    />
 
+                    <div>
+                      <h3
+                        className={
+                          product.purchased ? "purchased" : ""
+                        }
+                      >
+                        {product.name}
+                      </h3>
+
+                      <p>
+                        {product.category || "Other"} · Quantity:{" "}
+                        {product.quantity || 1}
+                      </p>
+
+                      <small>Added by {product.addedBy}</small>
+
+                      {/* Product Assignment */}
+                      <div className="product-assignment">
+                        <label htmlFor={`assign-${product.id}`}>
+                          Assigned to:
+                        </label>
+
+                        <select
+                          id={`assign-${product.id}`}
+                          value={product.assignedTo?._id || ""}
+                          onChange={(e) =>
+                            assignProduct(product.id, e.target.value)
+                          }
+                        >
+                          <option value="">Unassigned</option>
+
+                          {members.map((member) => (
+                            <option
+                              key={member.id}
+                              value={member.id}
+                            >
+                              {member.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="product-actions">
+                    <strong>
+                      ₹
+                      {(
+                        Number(product.price || 0) *
+                        Number(product.quantity || 1)
+                      ).toLocaleString("en-IN")}
+                    </strong>
+
+                    <button
+                      onClick={() => deleteProduct(product.id)}
+                      title="Delete product"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-      </section>
+        {/* Sidebar */}
+        <div className="details-sidebar">
+          <div className="sidebar-card">
+            <h2>Budget Overview</h2>
 
-      {/* Statistics */}
-
-      <section className="details-stats">
-
-        <div className="details-stat-card">
-          <Users size={21} />
-          <span>Group Members</span>
-          <strong>{members.length}</strong>
-        </div>
-
-        <div className="details-stat-card">
-          <ShoppingCart size={21} />
-          <span>Total Products</span>
-          <strong>{totalProducts}</strong>
-        </div>
-
-        <div className="details-stat-card">
-          <Wallet size={21} />
-          <span>Total Shopping Cost</span>
-          <strong>₹{totalAmount.toLocaleString("en-IN")}</strong>
-        </div>
-
-        <div className="details-stat-card">
-          <CheckCircle2 size={21} />
-          <span>Purchased</span>
-          <strong>{purchasedProducts}/{totalProducts}</strong>
-        </div>
-
-      </section>
-
-      {/* Main Layout */}
-
-      <section className="details-layout">
-
-        {/* Product List */}
-
-        <div className="products-panel">
-
-          <div className="panel-heading">
-
-            <div>
-              <h2>Shared Shopping List 🛒</h2>
-              <p>Everything your group wants to buy.</p>
+            <div className="budget-row">
+              <span>Total Budget</span>
+              <strong>₹{budget.toLocaleString("en-IN")}</strong>
             </div>
 
-            <div className="group-action-buttons">
-  <button
-    className="view-shopping-button"
-    onClick={() => navigate("/shopping")}
-  >
-    <ShoppingCart size={17} />
-    View Shopping List
-  </button>
+            <div className="budget-row">
+              <span>Planned Total</span>
+              <strong>₹{totalAmount.toLocaleString("en-IN")}</strong>
+            </div>
 
-  <button
-    className="add-product-button"
-    onClick={() => setShowModal(true)}
-  >
-    <Plus size={17} />
-    Add Product
-  </button>
-</div>
+            <div className="budget-row">
+              <span>Actually Spent</span>
+              <strong>₹{spentAmount.toLocaleString("en-IN")}</strong>
+            </div>
 
-          </div>
+            <div className="budget-row">
+              <span>Remaining Budget</span>
+              <strong style={{ color: remainingBudget < 0 ? "#dc2626" : "#16a34a" }}>
+                ₹{remainingBudget.toLocaleString("en-IN")}
+              </strong>
+            </div>
 
-          <div className="product-list">
-
-            {products.map(product => (
-
-              <div
-                className={`product-row ${product.purchased ? "product-done" : ""}`}
-                key={product.id}
-              >
-
-                <button
-                  className="purchase-check"
-                  onClick={() => togglePurchased(product.id)}
-                  title="Toggle purchased status"
-                >
-                  {product.purchased ? (
-                    <CheckCircle2 size={21} />
-                  ) : (
-                    <Clock size={21} />
-                  )}
-                </button>
-
-                <div className="product-details">
-                  <strong>{product.name}</strong>
-                  <span>
-                    {product.category} · Added by {product.addedBy}
-                  </span>
-                </div>
-
-                <div className="product-quantity">
-                  Qty: {product.quantity}
-                </div>
-
-                <strong className="product-price">
-                  ₹{(product.price * product.quantity).toLocaleString("en-IN")}
-                </strong>
-
-                <button
-                  className="delete-product"
-                  onClick={() => deleteProduct(product.id)}
-                  title="Delete product"
-                >
-                  <Trash2 size={17} />
-                </button>
-
-              </div>
-
-            ))}
-
-            {products.length === 0 && (
-              <div className="no-products">
-                <ShoppingBag size={35} />
-                <h3>Your shopping list is empty!</h3>
-                <p>Add your first product to get started.</p>
+            {budget > 0 && (
+              <div className="budget-progress">
+                <div
+                  className="budget-progress-fill"
+                  style={{ width: `${budgetUsage}%` }}
+                />
               </div>
             )}
 
-          </div>
-
-        </div>
-
-        {/* Right Sidebar */}
-
-        <aside className="details-sidebar">
-
-          {/* Budget */}
-
-          <div className="budget-panel">
-
-            <div className="budget-heading">
-              <Wallet size={20} />
-              <h3>Group Budget</h3>
-            </div>
-
-            <p>Total Budget</p>
-
-            <h2>
-              ₹{group.budget.toLocaleString("en-IN")}
-            </h2>
-
-            <div className="budget-divider"></div>
-
-            <div className="budget-row">
-              <span>Shopping cost</span>
-              <strong>
-                ₹{totalAmount.toLocaleString("en-IN")}
-              </strong>
-            </div>
-
-            <div className="budget-row">
-              <span>Remaining</span>
-              <strong className="remaining-budget">
-                ₹{(group.budget - totalAmount).toLocaleString("en-IN")}
-              </strong>
-            </div>
-
-            <div className="budget-progress">
-              <div
-                style={{
-                  width: `${Math.min(
-                    (totalAmount / group.budget) * 100,
-                    100
-                  )}%`
-                }}
-              ></div>
-            </div>
-
-            <small>
-              {Math.round((totalAmount / group.budget) * 100)}% of budget used
-            </small>
-
-          </div>
-
-          {/* Members */}
-
-          <div className="members-panel">
-
-            <div className="members-heading">
-              <h3>Group Members</h3>
-              <span>{members.length}</span>
-            </div>
-
-            {members.map((member, index) => (
-
-              <div className="member-row" key={index}>
-
-                <div className={`detail-member-avatar member-color-${index}`}>
-                  {member.initials}
-                </div>
-
-                <div className="member-name">
-                  <strong>{member.name}</strong>
-                  <span>{member.role}</span>
-                </div>
-
-                {member.role === "Admin" && (
-                  <span className="admin-badge">ADMIN</span>
-                )}
-
-              </div>
-
-            ))}
-
-          </div>
-
-          {/* Progress */}
-
-          <div className="completion-panel">
-            <div className="completion-icon">🎯</div>
-
-            <h3>Shopping Progress</h3>
-
-            <strong>{progress}%</strong>
-
-            <div className="completion-track">
-              <div style={{ width: `${progress}%` }}></div>
-            </div>
-
-            <p>
-              {purchasedProducts} out of {totalProducts} products purchased.
+            <p className="budget-note">
+              {budget > 0
+                ? remainingBudget >= 0
+                  ? `${Math.round(budgetUsage)}% of your budget has been spent.`
+                  : `You have exceeded your budget by ₹${Math.abs(remainingBudget).toLocaleString("en-IN")}.`
+                : "No budget limit has been set."}
             </p>
           </div>
 
-        </aside>
+          <div className="sidebar-card">
+            <h2>Shopping Progress</h2>
 
-      </section>
+            <div className="progress-circle">
+              <strong>{progress}%</strong>
+            </div>
+
+            <p>
+              {purchasedProducts} of {totalProducts} products purchased
+            </p>
+          </div>
+
+          <div className="sidebar-card">
+            <h2>Group Members</h2>
+
+            <div className="members-list">
+              {members.map((member) => (
+                <div className="member-item" key={member.id}>
+                  <div className="member-avatar">
+                    {member.initials}
+                  </div>
+
+                  <div>
+                    <strong>{member.name}</strong>
+                    <small>{member.role}</small>
+                  </div>
+                </div>
+              ))}
+
+              {members.length === 0 && (
+                <p>No members found.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Add Product Modal */}
-
       {showModal && (
+        <div className="modal-overlay">
+          <div className="product-modal">
+            <div className="modal-heading">
+              <h2>Add a Product</h2>
 
-        <div
-          className="details-modal-overlay"
-          onClick={() => setShowModal(false)}
-        >
-
-          <div
-            className="details-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-
-            <button
-              className="details-modal-close"
-              onClick={() => setShowModal(false)}
-            >
-              <X size={19} />
-            </button>
-
-            <div className="details-modal-icon">🛍️</div>
-
-            <h2>Add a Product</h2>
-            <p>Add something to your group's shopping list.</p>
+              <button onClick={() => setShowModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
 
             <form onSubmit={addProduct}>
-
-              <label>Product Name *</label>
-
+              <label>Product Name</label>
               <input
-                value={productName}
-                onChange={e => setProductName(e.target.value)}
+                type="text"
                 placeholder="Enter product name"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
                 required
               />
 
-              <label>Category</label>
-
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-              >
-                <option>Home</option>
-                <option>Electronics</option>
-                <option>Fashion</option>
-                <option>Groceries</option>
-                <option>Travel</option>
-                <option>Other</option>
-              </select>
-
-              <label>Price (₹) *</label>
-
+              <label>Price (₹)</label>
               <input
                 type="number"
-                min="0.01"
-                step="0.01"
-                value={price}
-                onChange={e => setPrice(e.target.value)}
+                min="0"
                 placeholder="Enter price"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
                 required
               />
 
               <label>Quantity</label>
-
               <input
                 type="number"
                 min="1"
                 value={quantity}
-                onChange={e => setQuantity(e.target.value)}
+                onChange={(e) => setQuantity(e.target.value)}
                 required
               />
 
-              <button className="save-product-button" type="submit">
-                <Plus size={17} />
-                Add to Shopping List
-              </button>
+              <label>Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="Home">Home</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Fashion">Fashion</option>
+                <option value="Groceries">Groceries</option>
+                <option value="Other">Other</option>
+              </select>
 
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                >
+                  Cancel
+                </button>
+
+                <button type="submit">
+                  Add Product
+                </button>
+              </div>
             </form>
-
           </div>
-
         </div>
-
       )}
-
-      <footer className="details-footer">
-        Made with 💜 for smarter shopping · GroupShop
-      </footer>
-
     </div>
   );
 }

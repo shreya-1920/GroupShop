@@ -644,3 +644,56 @@
     padding: 23px;
   }
 }
+
+/* =================================
+   FIXED SIDEBAR - MY GROUPS PAGE
+================================= */
+
+.groups-page {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.groups-page > .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 250px;
+  min-width: 250px;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 1000;
+  flex-shrink: 0;
+}
+
+.groups-page > .groups-main {
+  margin-left: 250px;
+  width: calc(100% - 250px);
+  min-width: 0;
+  min-height: 100vh;
+}
+
+/* Tablet */
+@media (max-width: 850px) {
+  .groups-page > .sidebar {
+    width: 210px;
+    min-width: 210px;
+  }
+
+  .groups-page > .groups-main {
+    margin-left: 210px;
+    width: calc(100% - 210px);
+  }
+}
+
+/* Mobile */
+@media (max-width: 650px) {
+  .groups-page > .sidebar {
+    display: none;
+  }
+
+  .groups-page > .groups-main {
+    margin-left: 0;
+    width: 100%;
+  }
+}

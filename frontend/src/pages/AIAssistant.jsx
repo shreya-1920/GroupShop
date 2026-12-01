@@ -10,12 +10,15 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import "./AIAssistant.css";
 
 function AIAssistant() {
   const navigate = useNavigate();
 
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
   const [messages, setMessages] = useState([
     {
       sender: "ai",
@@ -30,38 +33,14 @@ function AIAssistant() {
     "Suggest a college trip shopping list",
   ];
 
-  const getAIResponse = (question) => {
-    const text = question.toLowerCase();
+  const sendMessage = async (e, customMessage) => {
+    if (e) e.preventDefault();
 
-    if (text.includes("birthday")) {
-      return "For a birthday party, you can consider decorations, balloons, a cake, snacks, drinks, disposable plates, and return gifts. 🎉 Start by setting a budget and assigning different items to group members!";
-    }
+    const userMessage = (customMessage || message).trim();
 
-    if (text.includes("home")) {
-      return "For a new home, start with kitchen essentials, cleaning supplies, storage organisers, bedding, lighting, and basic appliances. 🏠 You can divide these categories among your group members.";
-    }
+    if (!userMessage || loading) return;
 
-    if (text.includes("budget")) {
-      return "A good way to manage your budget is to list essential products first, compare prices, and keep 10% aside for unexpected expenses. 💰";
-    }
-
-    if (text.includes("college") || text.includes("trip")) {
-      return "For a college trip, consider travel essentials, water bottles, snacks, toiletries, medicines, power banks, and comfortable clothing. 🎒 Divide the items among your group members to avoid duplicate purchases!";
-    }
-
-    if (text.includes("responsibilities") || text.includes("divide")) {
-      return "You can divide shopping responsibilities by category. For example, one member handles groceries, another handles decorations, and another handles travel or household supplies. This keeps everyone involved!";
-    }
-
-    return "That's a great shopping idea! 💜 Start by listing your requirements, deciding your budget, and dividing the products among group members. Could you tell me a little more about what you want to buy?";
-  };
-
-  const sendMessage = (e) => {
-    e.preventDefault();
-
-    if (!message.trim()) return;
-
-    const userMessage = message.trim();
+    const previousMessages = messages;
 
     setMessages((previous) => [
       ...previous,
@@ -69,25 +48,73 @@ function AIAssistant() {
     ]);
 
     setMessage("");
+    setLoading(true);
 
-    setTimeout(() => {
-      const response = getAIResponse(userMessage);
+    try {
+      const history = previousMessages
+        .filter(
+          (item) =>
+            (item.sender === "user" || item.sender === "ai") &&
+            typeof item.text === "string"
+        )
+        .slice(-10)
+        .map((item) => ({
+          role: item.sender === "ai" ? "model" : "user",
+          text: item.text,
+        }));
+
+      const response = await api.post("/ai/chat", {
+        message: userMessage,
+        history,
+      });
+
+      const aiReply = response.data?.reply;
 
       setMessages((previous) => [
         ...previous,
-        { sender: "ai", text: response },
+        {
+          sender: "ai",
+          text:
+            typeof aiReply === "string" && aiReply.trim()
+              ? aiReply
+              : "I couldn't generate a response. Please try again.",
+        },
       ]);
-    }, 500);
+    } catch (error) {
+      console.error("AI Assistant Error:", error);
+
+      let errorMessage =
+        error.response?.data?.message ||
+        "Sorry! I'm having trouble connecting right now. Please try again.";
+
+      if (error.response?.status === 401) {
+        errorMessage = "Your session has expired. Please log in again.";
+      }
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          sender: "ai",
+          text: errorMessage,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSuggestion = (suggestion) => {
-    setMessage(suggestion);
+    sendMessage(null, suggestion);
   };
 
   return (
     <div className="ai-page">
       <header className="ai-header">
-        <button className="ai-back-button" onClick={() => navigate("/")}>
+        <button
+          className="ai-back-button"
+          type="button"
+          onClick={() => navigate("/")}
+        >
           <ArrowLeft size={18} />
           Dashboard
         </button>
@@ -113,7 +140,7 @@ function AIAssistant() {
 
             <div>
               <h3>GroupShop Assistant</h3>
-              <span>● Online · Demo Assistant</span>
+              <span>● Online · Gemini AI</span>
             </div>
 
             <Sparkles className="ai-sparkle" size={23} />
@@ -138,6 +165,18 @@ function AIAssistant() {
                 <div className="message-bubble">{item.text}</div>
               </div>
             ))}
+
+            {loading && (
+              <div className="ai-message bot-message">
+                <div className="message-avatar">
+                  <Bot size={17} />
+                </div>
+
+                <div className="message-bubble">
+                  Gemini is thinking... ✨
+                </div>
+              </div>
+            )}
           </div>
 
           <form className="ai-input-area" onSubmit={sendMessage}>
@@ -146,9 +185,13 @@ function AIAssistant() {
               placeholder="Ask me anything about shopping..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              disabled={loading}
             />
 
-            <button type="submit" disabled={!message.trim()}>
+            <button
+              type="submit"
+              disabled={!message.trim() || loading}
+            >
               <Send size={19} />
             </button>
           </form>
@@ -164,8 +207,10 @@ function AIAssistant() {
 
           {suggestions.map((suggestion, index) => (
             <button
+              type="button"
               className="suggestion-button"
               key={index}
+              disabled={loading}
               onClick={() => handleSuggestion(suggestion)}
             >
               <ShoppingBag size={17} />
@@ -177,7 +222,9 @@ function AIAssistant() {
             <Sparkles size={20} />
             <div>
               <strong>Smart Shopping Tip</strong>
-              <p>Plan together, split responsibilities, and stay within budget!</p>
+              <p>
+                Plan together, split responsibilities, and stay within budget!
+              </p>
             </div>
           </div>
         </aside>

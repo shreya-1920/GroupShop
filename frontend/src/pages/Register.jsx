@@ -10,6 +10,7 @@ import {
   EyeOff,
   ArrowRight,
 } from "lucide-react";
+import api from "../services/api";
 import "./Auth.css";
 
 function Register() {
@@ -21,8 +22,9 @@ function Register() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleRegister(e) {
+  async function handleRegister(e) {
     e.preventDefault();
     setError("");
 
@@ -36,9 +38,25 @@ function Register() {
       return;
     }
 
-    // Demo registration only. Backend registration will be added later.
-    alert("Registration successful! Welcome to GroupShop.");
-    navigate("/login");
+    try {
+      setLoading(true);
+
+      await api.post("/auth/register", {
+        name,
+        email,
+        password,
+      });
+
+      alert("Registration successful! Please log in.");
+      navigate("/login");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Registration failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -118,8 +136,13 @@ function Register() {
 
           {error && <p className="auth-error">{error}</p>}
 
-          <button type="submit" className="auth-submit-button">
-            Create Account <ArrowRight size={18} />
+          <button
+            type="submit"
+            className="auth-submit-button"
+            disabled={loading}
+          >
+            {loading ? "Creating Account..." : "Create Account"}
+            {!loading && <ArrowRight size={18} />}
           </button>
         </form>
 

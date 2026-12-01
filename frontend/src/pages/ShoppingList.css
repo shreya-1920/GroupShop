@@ -250,3 +250,51 @@
     flex-direction: column;
   }
 }
+
+.responsibility-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  margin: 20px 0;
+  background: #faf9ff;
+  border: 1px solid #e5def5;
+  border-radius: 10px;
+  color: #8975b5;
+}
+
+.responsibility-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #444;
+}
+
+.shopping-item small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #8975b5;
+  margin-top: 5px;
+}
+
+.responsibility-status {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fff2d9;
+  color: #94651d;
+  white-space: nowrap;
+}
+
+.shopping-item.bought .responsibility-status {
+  background: #e6f6ed;
+  color: #328454;
+}
+
+.check-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

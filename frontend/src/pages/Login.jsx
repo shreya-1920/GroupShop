@@ -1,8 +1,15 @@
 
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ShoppingBag, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import {
+  ShoppingBag,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+} from "lucide-react";
+import api from "../services/api";
 import "./Auth.css";
 
 function Login() {
@@ -12,8 +19,9 @@ function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
@@ -22,8 +30,28 @@ function Login() {
       return;
     }
 
-    // Demo login only. Real authentication will be added with the backend.
-    navigate("/");
+    try {
+      setLoading(true);
+
+      const response = await api.post("/auth/login", {
+        email,
+        password,
+      });
+
+      // Save authentication details
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+
+      // Open Dashboard after successful login
+      navigate("/");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Login failed. Please check your email and password."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -46,6 +74,7 @@ function Login() {
 
         <form className="auth-form" onSubmit={handleLogin}>
           <label>Email Address</label>
+
           <div className="auth-input-wrapper">
             <Mail size={18} />
             <input
@@ -58,6 +87,7 @@ function Login() {
           </div>
 
           <label>Password</label>
+
           <div className="auth-input-wrapper">
             <Lock size={18} />
             <input
@@ -67,12 +97,17 @@ function Login() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+
             <button
               type="button"
               className="password-toggle"
               onClick={() => setShowPassword(!showPassword)}
             >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              {showPassword ? (
+                <EyeOff size={18} />
+              ) : (
+                <Eye size={18} />
+              )}
             </button>
           </div>
 
@@ -83,11 +118,19 @@ function Login() {
               <input type="checkbox" />
               Remember me
             </label>
-            <Link to="/forgot-password">Forgot Password?</Link>
+
+            <Link to="/forgot-password">
+              Forgot Password?
+            </Link>
           </div>
 
-          <button type="submit" className="auth-submit-button">
-            Sign In <ArrowRight size={18} />
+          <button
+            type="submit"
+            className="auth-submit-button"
+            disabled={loading}
+          >
+            {loading ? "Signing In..." : "Sign In"}
+            {!loading && <ArrowRight size={18} />}
           </button>
         </form>
 

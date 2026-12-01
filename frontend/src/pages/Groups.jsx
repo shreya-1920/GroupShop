@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -14,51 +14,18 @@ import {
   UserPlus,
   ShoppingBag
 } from "lucide-react";
-
+import api from "../services/api";
 import "./Groups.css";
 
-const initialGroups = [
-  {
-    id: 1,
-    name: "Home Essentials",
-    description: "Everything we need for our dream home.",
-    category: "Home",
-    members: 4,
-    products: 12,
-    progress: 65,
-    budget: "₹4,500",
-    status: "Active",
-    emoji: "🏠"
-  },
-  {
-    id: 2,
-    name: "Birthday Party",
-    description: "Making memories together!",
-    category: "Events",
-    members: 6,
-    products: 8,
-    progress: 40,
-    budget: "₹2,500",
-    status: "Active",
-    emoji: "🎉"
-  },
-  {
-    id: 3,
-    name: "College Trip",
-    description: "Everything for our next adventure.",
-    category: "Travel",
-    members: 5,
-    products: 8,
-    progress: 100,
-    budget: "₹1,500",
-    status: "Completed",
-    emoji: "🎒"
-  }
-];
+
 
 function Groups() {
-    const navigate = useNavigate();
-  const [groups, setGroups] = useState(initialGroups);
+  const navigate = useNavigate();
+
+  const [groups, setGroups] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [showCreate, setShowCreate] = useState(false);
@@ -72,6 +39,56 @@ function Groups() {
   const [inviteCode, setInviteCode] = useState("");
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    fetchGroups();
+  }, []);
+
+  async function fetchGroups() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await api.get("/groups");
+
+const formattedGroups = response.data.groups.map((group) => ({
+  id: group._id,
+  name: group.name,
+  description: group.description || "Let's shop together!",
+  category: group.category || "Shopping",
+  members: group.members?.length || 0,
+  products: 0,
+  progress: 0,
+  budget: group.budget
+    ? `₹${group.budget.toLocaleString("en-IN")}`
+    : "Not set",
+  status: group.status || "Active",
+  emoji: "🛍️",
+}));
+
+setGroups(formattedGroups);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to load groups. Please log in again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+ 
+ 
+ 
+const user = JSON.parse(localStorage.getItem("user") || "{}");
+const userName = user.name || "Guest";
+
+const initials = userName
+  .split(" ")
+  .map((word) => word[0])
+  .join("")
+  .toUpperCase()
+  .slice(0, 2);
+ 
+ 
   const filteredGroups = groups.filter((group) => {
     const matchesSearch = group.name
       .toLowerCase()
@@ -83,50 +100,72 @@ function Groups() {
     return matchesSearch && matchesFilter;
   });
 
-  function createGroup(e) {
-    e.preventDefault();
+  async function createGroup(e) {
+  e.preventDefault();
+  setMessage("");
+  setError("");
 
-    if (!groupName.trim()) {
-      return;
-    }
+  if (!groupName.trim()) {
+    setError("Please enter a group name.");
+    return;
+  }
 
-    const newGroup = {
-      id: Date.now(),
+  try {
+    const response = await api.post("/groups", {
       name: groupName,
-      description: description || "Let's shop together!",
-      category,
-      members: 1,
-      products: 0,
-      progress: 0,
-      budget: budget ? `₹${budget}` : "Not set",
-      status: "Active",
-      emoji: "🛍️"
-    };
+      description,
+      budget: Number(budget) || 0,
+    });
 
-    setGroups((previous) => [newGroup, ...previous]);
+    setMessage("Shopping group created successfully!");
 
     setGroupName("");
     setDescription("");
     setBudget("");
     setCategory("Shopping");
     setShowCreate(false);
-    setMessage("Your shopping group was created successfully!");
+
+    await fetchGroups();
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Unable to create group. Please try again."
+    );
+  }
+}
+
+ 
+async function joinGroup(e) {
+  e.preventDefault();
+  setMessage("");
+  setError("");
+
+  if (!inviteCode.trim()) {
+    setError("Please enter an invitation code.");
+    return;
   }
 
-  function joinGroup(e) {
-    e.preventDefault();
-
-    if (!inviteCode.trim()) {
-      return;
-    }
+  try {
+    const response = await api.post("/groups/join", {
+      inviteCode: inviteCode.trim(),
+    });
 
     setMessage(
-      "Demo mode: group invitation verification will be connected to the backend."
+      response.data.message || "You joined the group successfully!"
     );
 
     setInviteCode("");
     setShowJoin(false);
+
+    await fetchGroups();
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Unable to join group. Please check the invitation code."
+    );
   }
+}
+
 
   return (
     <div className="groups-page">
@@ -176,9 +215,9 @@ function Groups() {
           <div className="profile-card">
             <div className="profile-avatar">SJ</div>
             <div className="profile-info">
-              <strong>Shreya Jain</strong>
-              <span>Happy Shopper ✨</span>
-            </div>
+  <strong>{userName}</strong>
+  <span>Happy Shopper ✨</span>
+</div>
           </div>
         </div>
       </aside>
@@ -192,7 +231,7 @@ function Groups() {
             <p>All your shopping plans, together in one place.</p>
           </div>
 
-          <div className="groups-user-avatar">SJ</div>
+          <div className="profile-avatar">{initials}</div>
         </header>
 
         {/* Page Banner */}
@@ -282,7 +321,9 @@ function Groups() {
 
         {/* Group Cards */}
         <section className="all-groups-section">
+{loading && <p>Loading your groups...</p>}
 
+{error && <p className="auth-error">{error}</p>}
           <div className="all-groups-heading">
             <h2>Your Shopping Spaces 💜</h2>
             <span>{filteredGroups.length} groups found</span>
